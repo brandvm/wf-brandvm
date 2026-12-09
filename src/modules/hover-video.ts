@@ -23,7 +23,9 @@
 //   Optional on the video: data-hover-video-trigger="<selector>" names the
 //   hover area: the closest ancestor matching it, else the first match on
 //   the page (e.g. "[data-hover-trigger=left]" on a column that overlays
-//   the panel). Default is the video's parent element. data-hover-video-rate="1.5" sets the rewind speed
+//   the panel), or "area" when nothing sits on top that could listen: hover
+//   is then the pointer being inside the host's own box. Default is the
+//   host itself (or a <video> host's parent). data-hover-video-rate="1.5" sets the rewind speed
 //   (seconds of video per second, default 1.5).
 // lazy-videos.ts skips [data-hover-video], so it never autoplays these.
 //
@@ -130,8 +132,12 @@ export function initHoverVideo() {
   hosts.forEach((host) => {
     const video = videoFor(host);
     if (!video) return;
-    const trigger = triggerFor(host);
-    if (!trigger) return;
+    // data-hover-video-trigger="area": no element to listen on (something
+    // else covers the panel), so hover is the pointer being inside the
+    // host's own box, checked on pointermove and scroll.
+    const areaMode = host.dataset.hoverVideoTrigger?.trim() === 'area';
+    const trigger = areaMode ? null : triggerFor(host);
+    if (!areaMode && !trigger) return;
     const ctl = attach(video);
     let inView = false;
     let visitorPaused = false;
@@ -150,18 +156,17 @@ export function initHoverVideo() {
       host.removeAttribute('data-src');
     }
 
-    trigger.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse' || !canHover.matches || reduce.matches) return;
+    const enter = () => {
+      if (!canHover.matches || reduce.matches) return;
       ctl.forward();
-    });
-    trigger.addEventListener('pointerleave', (e) => {
-      if (e.pointerType !== 'mouse' || !canHover.matches) return;
+    };
+    const leave = () => {
+      if (!canHover.matches) return;
       ctl.rewind();
-    });
-
+    };
     // Touch: tap pauses / resumes. A tap that lands on a link or button
-    // inside the trigger is left alone.
-    trigger.addEventListener('click', (e) => {
+    // is left alone.
+    const tap = (e: Event) => {
       if (canHover.matches) return;
       if ((e.target as Element).closest('a, button')) return;
       if (video.paused) {
@@ -173,7 +178,50 @@ export function initHoverVideo() {
         visitorPaused = true;
         ctl.stop();
       }
-    });
+    };
+
+    if (trigger) {
+      trigger.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') enter();
+      });
+      trigger.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse') leave();
+      });
+      trigger.addEventListener('click', tap);
+    } else {
+      const inside = (x: number, y: number) => {
+        const r = host.getBoundingClientRect();
+        return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+      };
+      let over = false;
+      let lastX = -1;
+      let lastY = -1;
+      const check = () => {
+        const now = lastX >= 0 && inside(lastX, lastY);
+        if (now === over) return;
+        over = now;
+        if (now) enter();
+        else leave();
+      };
+      window.addEventListener(
+        'pointermove',
+        (e) => {
+          if (e.pointerType !== 'mouse') return;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          check();
+        },
+        { passive: true },
+      );
+      window.addEventListener('scroll', check, { passive: true });
+      document.documentElement.addEventListener('pointerleave', () => {
+        lastX = lastY = -1;
+        check();
+      });
+      document.addEventListener('click', (e) => {
+        if (inside(e.clientX, e.clientY)) tap(e);
+      });
+    }
 
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(
