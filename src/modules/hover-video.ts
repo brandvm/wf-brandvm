@@ -13,8 +13,10 @@
 // the first frame stays, and a tap or click still plays it.
 //
 // Markup contract (Webflow):
-//   <video data-hover-video muted="true" playsinline="true" preload="metadata"
-//          src="…hosted mp4…"></video>
+//   <video data-hover-video data-src="…hosted mp4…"></video>
+//   Webflow reserves src, muted, playsinline and preload on custom elements,
+//   so the script sets them: src from data-src (a plain src also works),
+//   muted and playsInline always.
 //   Optional on the video: data-hover-video-trigger="<selector>" names the
 //   hover area: the closest ancestor matching it, else the first match on
 //   the page (e.g. "[data-hover-trigger=left]" on a column that overlays
@@ -113,9 +115,19 @@ export function initHoverVideo() {
     let inView = false;
     let visitorPaused = false;
 
-    // Load enough to paint the first frame; Safari shows nothing at
-    // preload="metadata" until data arrives.
+    // muted + playsInline before any src, so iOS treats play() as allowed
+    // inline autoplay. Load enough to paint the first frame; Safari shows
+    // nothing at preload="metadata" until data arrives.
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
     if (video.preload !== 'auto') video.preload = 'auto';
+    const dataSrc = video.getAttribute('data-src');
+    if (dataSrc && !video.getAttribute('src')) {
+      video.src = dataSrc;
+      video.removeAttribute('data-src');
+    }
 
     trigger.addEventListener('pointerenter', (e) => {
       if (e.pointerType !== 'mouse' || !canHover.matches || reduce.matches) return;
