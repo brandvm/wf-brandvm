@@ -31,6 +31,10 @@
 //   the screen, then loops muted while at least half of it is on screen and
 //   pauses when it leaves (the Home phone card). A tap pauses / resumes;
 //   reduced motion keeps the first frame until a tap.
+//   data-hover-video-loop="(max-width: 991px)": a media query. While it
+//   matches, the hover panel behaves like the loop card (autoplays on a
+//   loop in view, on mouse or touch); otherwise it is the usual hover
+//   video. Home's tablet cards use this.
 // lazy-videos.ts skips [data-hover-video], so it never autoplays these.
 //
 // Reverse playback: browsers can't play backwards, so the rewind sets
@@ -134,10 +138,18 @@ export function initHoverVideo() {
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   hosts.forEach((host) => {
-    if (host.hasAttribute('data-hover-video-loop')) {
+    const loopAttr = host.getAttribute('data-hover-video-loop');
+    if (loopAttr !== null && !loopAttr.trim()) {
       initLoop(host, reduce);
       return;
     }
+    let loopMq: MediaQueryList | null = null;
+    try {
+      loopMq = loopAttr ? window.matchMedia(loopAttr) : null;
+    } catch {
+      loopMq = null;
+    }
+    const looping = () => !!loopMq?.matches;
     const video = videoFor(host);
     if (!video) return;
     // data-hover-video-trigger="area": no element to listen on (something
@@ -147,6 +159,7 @@ export function initHoverVideo() {
     const trigger = areaMode ? null : triggerFor(host);
     if (!areaMode && !trigger) return;
     const ctl = attach(video);
+    video.loop = looping();
     let inView = false;
     let visitorPaused = false;
 
@@ -178,17 +191,17 @@ export function initHoverVideo() {
     } else load();
 
     const enter = () => {
-      if (!canHover.matches || reduce.matches) return;
+      if (!canHover.matches || looping() || reduce.matches) return;
       ctl.forward();
     };
     const leave = () => {
-      if (!canHover.matches) return;
+      if (!canHover.matches || looping()) return;
       ctl.rewind();
     };
     // Touch: tap pauses / resumes. A tap that lands on a link or button
     // is left alone.
     const tap = (e: Event) => {
-      if (canHover.matches) return;
+      if (canHover.matches && !looping()) return;
       if ((e.target as Element).closest('a, button')) return;
       if (video.paused) {
         visitorPaused = false;
@@ -249,7 +262,7 @@ export function initHoverVideo() {
         (entries) => {
           entries.forEach((entry) => {
             inView = entry.isIntersecting && entry.intersectionRatio >= 0.5;
-            if (canHover.matches) {
+            if (canHover.matches && !looping()) {
               if (!inView) ctl.stop();
               return;
             }
@@ -257,7 +270,8 @@ export function initHoverVideo() {
               if (!visitorPaused && !reduce.matches) ctl.forward();
             } else {
               visitorPaused = false;
-              ctl.rewind();
+              if (looping()) ctl.stop();
+              else ctl.rewind();
             }
           });
         },
@@ -267,7 +281,20 @@ export function initHoverVideo() {
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) ctl.stop();
-      else if (inView && !canHover.matches && !visitorPaused && !reduce.matches) ctl.forward();
+      else if (inView && (!canHover.matches || looping()) && !visitorPaused && !reduce.matches) ctl.forward();
+    });
+
+    // Crossing the breakpoint (resize, rotation) switches between the two.
+    loopMq?.addEventListener('change', () => {
+      visitorPaused = false;
+      video.loop = looping();
+      if (looping()) {
+        if (video.ended) video.currentTime = 0;
+        if (inView && !reduce.matches) ctl.forward();
+      } else {
+        ctl.stop();
+        video.currentTime = 0;
+      }
     });
   });
 }
