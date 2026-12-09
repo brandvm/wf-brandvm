@@ -3,7 +3,8 @@
   window.__bvLazyVideosStarted = true;
 
   function start() {
-    const videos = Array.from(document.querySelectorAll('video'));
+    // [data-hover-video] is played by hover-video.ts, never autoplayed here.
+    const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('video:not([data-hover-video])'));
     const visible = new Set<HTMLVideoElement>();
 
     function loadSources(video: HTMLVideoElement) {
