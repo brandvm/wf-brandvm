@@ -13,7 +13,10 @@
 // the first frame stays, and a tap or click still plays it.
 //
 // Markup contract (Webflow):
-//   <video data-hover-video data-src="…hosted mp4…"></video>
+//   <div data-hover-video data-src="…hosted mp4…"></div>   (a plain Div Block)
+//   The script puts a <video> inside the div, sized to fill it (cover). A
+//   <video data-hover-video> also works. Don't use Webflow's Video element
+//   (w-video w-embed): it is for YouTube/Vimeo and renders nothing for an mp4.
 //   Webflow reserves src, muted, playsinline and preload on custom elements,
 //   so the script sets them: src from data-src (a plain src also works),
 //   muted and playsInline always.
@@ -28,7 +31,7 @@
 // currentTime once per animation frame, and only after the previous seek
 // has finished, so seeks never pile up on slower machines.
 
-const SELECTOR = 'video[data-hover-video]';
+const SELECTOR = '[data-hover-video]';
 const DEFAULT_REWIND_RATE = 1.5;
 
 type Controller = {
@@ -91,25 +94,43 @@ function attach(video: HTMLVideoElement): Controller {
 // The trigger may sit outside the video's ancestors: on Home the panels are
 // pointer-events: none under the copy columns, so the hover lands on
 // .home-hero-left / .home-hero-right, not on the panel.
-function triggerFor(video: HTMLVideoElement): HTMLElement | null {
-  const sel = video.dataset.hoverVideoTrigger?.trim();
-  if (!sel) return video.parentElement;
+function triggerFor(host: HTMLElement): HTMLElement | null {
+  const sel = host.dataset.hoverVideoTrigger?.trim();
+  if (!sel) return host instanceof HTMLVideoElement ? host.parentElement : host;
   try {
-    return video.closest<HTMLElement>(sel) || document.querySelector<HTMLElement>(sel);
+    return host.closest<HTMLElement>(sel) || document.querySelector<HTMLElement>(sel);
   } catch {
     return null;
   }
 }
 
+// The <video> to drive: the host itself, a <video> already inside it, or a
+// new one filling the host. A created video carries data-hover-video too, so
+// lazy-videos.ts skips it.
+function videoFor(host: HTMLElement): HTMLVideoElement | null {
+  if (host instanceof HTMLVideoElement) return host;
+  const existing = host.querySelector('video');
+  if (existing) return existing;
+  if (!host.getAttribute('data-src')) return null;
+  const video = document.createElement('video');
+  video.setAttribute('data-hover-video', '');
+  video.setAttribute('aria-hidden', 'true');
+  video.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover;';
+  host.appendChild(video);
+  return video;
+}
+
 export function initHoverVideo() {
-  const videos = Array.from(document.querySelectorAll<HTMLVideoElement>(SELECTOR));
-  if (!videos.length) return;
+  const hosts = Array.from(document.querySelectorAll<HTMLElement>(SELECTOR));
+  if (!hosts.length) return;
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 
-  videos.forEach((video) => {
-    const trigger = triggerFor(video);
+  hosts.forEach((host) => {
+    const video = videoFor(host);
+    if (!video) return;
+    const trigger = triggerFor(host);
     if (!trigger) return;
     const ctl = attach(video);
     let inView = false;
@@ -123,10 +144,10 @@ export function initHoverVideo() {
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     if (video.preload !== 'auto') video.preload = 'auto';
-    const dataSrc = video.getAttribute('data-src');
+    const dataSrc = host.getAttribute('data-src');
     if (dataSrc && !video.getAttribute('src')) {
       video.src = dataSrc;
-      video.removeAttribute('data-src');
+      host.removeAttribute('data-src');
     }
 
     trigger.addEventListener('pointerenter', (e) => {
