@@ -10,6 +10,7 @@ import { initEnvironmentSwitcher } from './modules/environment-switcher';
 import { initFinsweet } from './modules/finsweet';
 import { initFlareBorder } from './modules/flare-border';
 import { initHeroIntro } from './modules/hero-intro';
+import { initHoverVideo } from './modules/hover-video';
 import { initHubSpotForms } from './modules/hubspot-form';
 import { initHubSpotFormBackup } from './modules/hubspot-form-backup';
 import { initIndustryTilt } from './modules/industry-tilt';
@@ -46,6 +47,9 @@ function boot() {
   // Stage 4: the Home hero intro starts on DOM ready, not after webflow.js,
   // so it can begin as soon as its images decode. Inert without [data-hero].
   run('hero-intro', initHeroIntro);
+  // Home hero videos: play on hover, rewind on hover out; in view on touch.
+  // Inert without video[data-hover-video].
+  run('hover-video', initHoverVideo);
   // Stage 4: nav dropdowns and mobile menu (Webflow's IX2 deleted 2026-10-20).
   run('nav', initNav);
   // Stage 4: case-study C-drop. The FAQ, Services hub and filter
