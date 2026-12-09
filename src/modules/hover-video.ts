@@ -158,11 +158,24 @@ export function initHoverVideo() {
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     if (video.preload !== 'auto') video.preload = 'auto';
+    // src only once the host nears the screen: a panel hidden at this
+    // breakpoint (display: none never intersects) downloads nothing, so
+    // phones skip the desktop panel videos.
     const dataSrc = host.getAttribute('data-src');
-    if (dataSrc && !video.getAttribute('src')) {
-      video.src = dataSrc;
-      host.removeAttribute('data-src');
-    }
+    const load = () => {
+      if (dataSrc && !video.getAttribute('src')) {
+        video.src = dataSrc;
+        host.removeAttribute('data-src');
+      }
+    };
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) load();
+        },
+        { rootMargin: '300px 0px' },
+      ).observe(host);
+    } else load();
 
     const enter = () => {
       if (!canHover.matches || reduce.matches) return;
