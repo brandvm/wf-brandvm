@@ -27,6 +27,10 @@
 //   is then the pointer being inside the host's own box. Default is the
 //   host itself (or a <video> host's parent). data-hover-video-rate="1.5" sets the rewind speed
 //   (seconds of video per second, default 1.5).
+//   data-hover-video-loop: no hover at all. The video loads once it nears
+//   the screen, then loops muted while at least half of it is on screen and
+//   pauses when it leaves (the Home phone card). A tap pauses / resumes;
+//   reduced motion keeps the first frame until a tap.
 // lazy-videos.ts skips [data-hover-video], so it never autoplays these.
 //
 // Reverse playback: browsers can't play backwards, so the rewind sets
@@ -130,6 +134,10 @@ export function initHoverVideo() {
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   hosts.forEach((host) => {
+    if (host.hasAttribute('data-hover-video-loop')) {
+      initLoop(host, reduce);
+      return;
+    }
     const video = videoFor(host);
     if (!video) return;
     // data-hover-video-trigger="area": no element to listen on (something
@@ -248,5 +256,75 @@ export function initHoverVideo() {
       if (document.hidden) ctl.stop();
       else if (inView && !canHover.matches && !visitorPaused && !reduce.matches) ctl.forward();
     });
+  });
+}
+
+// data-hover-video-loop: autoplay on a loop while in view, no hover. The src
+// is set only when the host first nears the screen, so a card hidden at this
+// breakpoint (display: none never intersects) downloads nothing.
+function initLoop(host: HTMLElement, reduce: MediaQueryList) {
+  const video = videoFor(host);
+  if (!video) return;
+  video.muted = true;
+  video.defaultMuted = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.loop = true;
+  video.autoplay = false;
+  video.preload = 'auto';
+  const dataSrc = host.getAttribute('data-src');
+  let inView = false;
+  let visitorPaused = false;
+
+  const play = () => {
+    if (visitorPaused || reduce.matches || !inView || document.hidden) return;
+    const p = video.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  };
+  const load = () => {
+    if (dataSrc && !video.getAttribute('src')) {
+      video.src = dataSrc;
+      host.removeAttribute('data-src');
+    }
+  };
+
+  host.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a, button')) return;
+    if (video.paused) {
+      visitorPaused = false;
+      load();
+      const p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else {
+      visitorPaused = true;
+      video.pause();
+    }
+  });
+
+  if (!('IntersectionObserver' in window)) {
+    load();
+    inView = true;
+    play();
+    return;
+  }
+  new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) load();
+    },
+    { rootMargin: '300px 0px' },
+  ).observe(host);
+  new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        inView = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+        if (inView) play();
+        else video.pause();
+      });
+    },
+    { threshold: [0, 0.5] },
+  ).observe(host);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) video.pause();
+    else play();
   });
 }
