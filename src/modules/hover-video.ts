@@ -16,8 +16,9 @@
 //   <video data-hover-video muted="true" playsinline="true" preload="metadata"
 //          src="…hosted mp4…"></video>
 //   Optional on the video: data-hover-video-trigger="<selector>" names the
-//   hover area (closest ancestor matching it); default is the video's
-//   parent element. data-hover-video-rate="1.5" sets the rewind speed
+//   hover area: the closest ancestor matching it, else the first match on
+//   the page (e.g. "[data-hover-trigger=left]" on a column that overlays
+//   the panel). Default is the video's parent element. data-hover-video-rate="1.5" sets the rewind speed
 //   (seconds of video per second, default 1.5).
 // lazy-videos.ts skips [data-hover-video], so it never autoplays these.
 //
@@ -85,10 +86,17 @@ function attach(video: HTMLVideoElement): Controller {
   };
 }
 
+// The trigger may sit outside the video's ancestors: on Home the panels are
+// pointer-events: none under the copy columns, so the hover lands on
+// .home-hero-left / .home-hero-right, not on the panel.
 function triggerFor(video: HTMLVideoElement): HTMLElement | null {
   const sel = video.dataset.hoverVideoTrigger?.trim();
-  if (sel) return video.closest<HTMLElement>(sel);
-  return video.parentElement;
+  if (!sel) return video.parentElement;
+  try {
+    return video.closest<HTMLElement>(sel) || document.querySelector<HTMLElement>(sel);
+  } catch {
+    return null;
+  }
 }
 
 export function initHoverVideo() {
