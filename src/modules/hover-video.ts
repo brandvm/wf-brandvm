@@ -284,6 +284,13 @@ export function initHoverVideo() {
       else if (inView && (!canHover.matches || looping()) && !visitorPaused && !reduce.matches) ctl.forward();
     });
 
+    // play() can run before the src is set or any data has arrived (it
+    // then rejects and the video stays paused), so retry once it can play.
+    video.addEventListener('canplay', () => {
+      if (!video.paused || visitorPaused || reduce.matches || document.hidden) return;
+      if (inView && (!canHover.matches || looping())) ctl.forward();
+    });
+
     // Crossing the breakpoint (resize, rotation) switches between the two.
     loopMq?.addEventListener('change', () => {
       visitorPaused = false;
@@ -366,5 +373,8 @@ function initLoop(host: HTMLElement, reduce: MediaQueryList) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) video.pause();
     else play();
+  });
+  video.addEventListener('canplay', () => {
+    if (video.paused) play();
   });
 }
