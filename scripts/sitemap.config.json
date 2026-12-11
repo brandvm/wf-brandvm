@@ -76,9 +76,10 @@
     "/industry/real-estate-marketing"
   ],
   "excludePathPrefixes": [
-    "/design/"
+    "/design/",
+    "/lp/"
   ],
-  "_note": "excludePaths: items whose Sitemap Indexing switch is off in Webflow (the API cannot read it). Add any new one here.",
+  "_note": "excludePaths: items whose Sitemap Indexing switch is off in Webflow (the API cannot read it). Add any new one here. excludePathPrefixes: whole folders kept out; /lp/ holds noindex Google Ads landing pages.",
   "publicUrl": "https://brandvm.github.io/wf-brandvm",
   "groupOrder": [
     "pages",
