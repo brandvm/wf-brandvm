@@ -10,6 +10,7 @@ const data = {
     { publishedPath: '/contact', lastUpdated: 't1' },
     { publishedPath: '/404', lastUpdated: 't' },
     { publishedPath: '/design/style-guide', lastUpdated: 't' },
+    { publishedPath: '/lp/toronto-branding-agency', lastUpdated: 't' },
     { publishedPath: '/draft', draft: true },
     { publishedPath: '/post', collectionId: 'c-post' },
   ],
